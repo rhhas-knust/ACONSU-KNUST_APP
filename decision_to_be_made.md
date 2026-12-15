@@ -93,6 +93,34 @@ The code-side fixes from the audit are already done and merged: the database dri
 
 ---
 
+## 8. Make the repo private and move the website to Vercel (security and hosting)
+
+**What:** the repository is public, so anyone can read the app's code and anything the website sync writes into it. Making it private removes that. The catch is that the website is published with GitHub Pages, which on the free plan only works for public repositories, so it has to move first.
+
+**Decided (15 December):** stay on GitHub Pages for now; move to Vercel later.
+
+**Costs to know about once private:**
+- **GitHub Pages stops** on the free plan. Paying for GitHub Pro (about $4 a month) would keep it.
+- **GitHub Actions minutes become limited**, to about 2,000 a month on a free private repo. The website workflow runs every 3 hours (roughly 700 minutes a month on its own), and the tests run on every push and Dependabot pull request. Moving the website takes most of that away.
+
+**Choices for the website:**
+- **Vercel Hobby (free; the plan).** Fast worldwide, a preview of each change, and an easy custom domain later. The free plan is for non-commercial use, which a student fellowship fits. I believe it connects only to repositories owned by a personal GitHub account, not an organisation, so check this when signing up.
+- **Render static site (free).** Same account as the app, and private repositories are fine.
+- **Stay on GitHub Pages and pay for GitHub Pro.**
+
+**What has to move with it:** the website build fetches the alumni wall and monthly theme from the app (`site/tools/sync-feed.js`, which needs `APP_URL`) and shrinks images (`site/tools/shrink-images.js`). On Vercel that becomes a short `vercel.json` (build command and output folder `site`). The 3-hourly refresh becomes a tiny scheduled job that calls Vercel's deploy hook, which takes seconds of Actions time.
+
+**Order, so the site is never down:**
+1. Ask me to add `vercel.json` and the deploy-hook workflow on a branch, and merge it.
+2. Create the Vercel project from this repository **while it is still public**, and set `APP_URL` to the app's address.
+3. Check the Vercel address shows the site, the alumni wall and this month's theme.
+4. Switch off GitHub Pages, and remove `.github/workflows/pages.yml`.
+5. Make the repo private: GitHub, then Settings, General, Danger Zone, Change visibility. Only the owner can do this.
+6. Check Render and Vercel still have access to the now-private repository, then push a small change and watch both redeploy.
+7. When a domain is bought, point the website's address at Vercel (and see `docs/when-you-have-a-domain.md` for the app).
+
+---
+
 ## Already decided or done (for the record)
 
 - Patched database driver (6.22.0): done.
