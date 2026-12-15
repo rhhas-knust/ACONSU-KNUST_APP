@@ -1560,3 +1560,7 @@ html:not(.show-tips) .modal [data-tip] { display: none !important; }
 .christmas-events a span { font-size: 0.88rem; color: var(--ink-soft); }
 @media (hover: hover) and (pointer: fine) { .christmas-events a:hover { background: var(--tint-mid); } }
 @media (min-width: 900px) { .christmas-strip { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; } }
+
+/* A tick box or a choice inside its own label is at least 24px (WCAG 2.2, 2.5.8),
+   wherever it is; the label around it is what most people tap. */
+label > input[type="radio"], label > input[type="checkbox"] { width: 24px; height: 24px; flex: none; accent-color: var(--action); }
