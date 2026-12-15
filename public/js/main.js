@@ -927,6 +927,9 @@ async function initLayout(activePath) {
   try {
     const settings = await fetchJSON('/api/settings');
     if (window.ACONSU_BRAND) window.ACONSU_BRAND.fromSettings(settings);
+    // The Christmas look (lib/season.js): the stylesheet does the rest.
+    if (settings.season) document.documentElement.dataset.season = settings.season;
+    else delete document.documentElement.dataset.season;
     renderFooter(settings);
     applyHeroArtwork(settings);
     await renderVerseOfDay(settings);

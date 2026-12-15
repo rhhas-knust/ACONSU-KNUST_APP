@@ -2976,6 +2976,15 @@ async function renderSettings() {
         <p class="hint">The colour of buttons, headers and links across the national app. Chapters that have not chosen their own use this one.</p>
         <div id="brandPickerMount" role="group" aria-labelledby="brandColorLabel"></div>
       </div>
+      <div class="field">
+        <label for="seasonChoice">Christmas look</label>
+        <select id="seasonChoice">
+          <option value="auto" ${(settings.season || 'auto') === 'auto' ? 'selected' : ''}>Automatic: from 1 December to 6 January</option>
+          <option value="christmas" ${settings.season === 'christmas' ? 'selected' : ''}>On now</option>
+          <option value="off" ${settings.season === 'off' ? 'selected' : ''}>Off</option>
+        </select>
+        <p class="hint">A holly garland and a star on the home page, Christmas greetings, a card for the season's services from your events, and a Christmas verse card. Every chapter sees it.</p>
+      </div>
       <div class="field checkbox-field" style="min-height:44px;">
         <input type="checkbox" id="showNationalCoordinator" ${settings.showNationalCoordinator ? 'checked' : ''}>
         <label for="showNationalCoordinator" style="margin:0;">Show the National Coordinator on the public leadership lists</label>
@@ -3024,6 +3033,7 @@ async function renderSettings() {
       return;
     }
     payload.brandColor = brandPicker.value();
+    payload.season = document.getElementById('seasonChoice').value;
     payload.showNationalCoordinator = document.getElementById('showNationalCoordinator').checked;
     try {
       await fetchJSON('/api/admin/settings', {

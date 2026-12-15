@@ -49,6 +49,7 @@ const { registerPrivacyRoutes } = require('./routes/privacy');
 const { registerShareRoutes, sharePreviews } = require('./routes/share');
 const { registerTodayRoutes } = require('./routes/today');
 const brand = require('./lib/brand');
+const season = require('./lib/season');
 const { registerThemeCss, registerBrandApi, brandFor } = require('./routes/brand');
 const { registerHealthRoutes } = require('./routes/health-panel');
 const { registerDoorCheckinRoutes } = require('./routes/door-checkin');
@@ -3233,6 +3234,8 @@ function publicGlobalSettings(globalSettings) {
   PUBLIC_GLOBAL_KEYS.forEach((key) => { if (globalSettings[key] !== undefined) out[key] = globalSettings[key]; });
   out.brandColor = brand.resolveBrand({ global: globalSettings });
   out.homeHeader = cleanHeaderLook(globalSettings.homeHeader);
+  // 'christmas' while the Christmas look is on (lib/season.js), else ''.
+  out.season = season.activeSeason(globalSettings.season);
   return out;
 }
 
@@ -3262,6 +3265,7 @@ function buildPublicSettings(globalSettings, chapter) {
     homeHeader: cleanHeaderLook(chapter.homeHeader),
     // The colour this chapter has chosen, or the national one when it has not.
     brandColor: brand.resolveBrand({ chapter, global: globalSettings }),
+    season: national.season,
     // Every page already loads settings to draw its header and footer, so the
     // artwork map rides along with it rather than costing a request of its own.
     heroArt: sanitiseHeroArt(chapter.heroArt),
@@ -3388,6 +3392,28 @@ function splitVerseAndReference(raw) {
 // Each style carries its own backdrop and the ink that stays readable on it,
 // so a light card is a real option rather than dark text on a dark panel.
 const VERSE_CARD_STYLES = {
+  // Offered while the Christmas look is on (lib/season.js): evergreen, with a
+  // gold star and holly at the foot. Still renders for a link shared later.
+  christmas: {
+    label: 'Christmas',
+    seasonal: 'christmas',
+    swatch: 'linear-gradient(160deg,#1E5631,#123821 60%,#0B2415)',
+    ink: '#FFFFFF', accent: '#F2B65C', sub: '#E3EFE6', quote: '#F2B65C', quoteOpacity: 0.22,
+    backdrop: (w, h) => `
+      <defs><linearGradient id="g" x1="0%" y1="0%" x2="40%" y2="100%">
+        <stop offset="0%" stop-color="#1E5631"/><stop offset="60%" stop-color="#123821"/>
+        <stop offset="100%" stop-color="#0B2415"/></linearGradient></defs>
+      <rect width="${w}" height="${h}" fill="url(#g)"/>
+      <polygon transform="translate(${w / 2} 196) scale(1.4)" fill="#F2B65C" points="0,-26 7,-8 26,-8 11,3 17,22 0,11 -17,22 -11,3 -26,-8 -7,-8"/>
+      ${[[120, 300], [940, 360], [200, 1040], [880, 980], [560, 1230], [80, 700], [1000, 640]]
+        .map(([cx, cy]) => `<circle cx="${cx}" cy="${cy}" r="3" fill="#FFFFFF" opacity="0.55"/>`).join('')}
+      <g transform="translate(${w / 2} ${h - 120})">
+        <ellipse cx="-34" cy="0" rx="34" ry="13" fill="#2E7D4A" transform="rotate(-18 -34 0)"/>
+        <ellipse cx="34" cy="0" rx="34" ry="13" fill="#2E7D4A" transform="rotate(18 34 0)"/>
+        <circle cx="-8" cy="-6" r="9" fill="#C62828"/><circle cx="8" cy="-6" r="9" fill="#C62828"/><circle cx="0" cy="7" r="9" fill="#C62828"/>
+      </g>`
+  },
+
   // The app's own colour, whatever an admin has chosen (lib/brand.js).
   brand: {
     label: 'App colour',
@@ -3479,10 +3505,11 @@ async function requestBrand(req) {
 
 app.get('/api/verse-styles', async (req, res) => {
   req.brandColor = await requestBrand(req);
+  const nowSeason = season.activeSeason((await repo.getSettings().catch(() => ({}))).season);
   res.json({
     // The swatch is a CSS gradient, not a rendered card: a picker that showed
     // six real cards would download six full-size PNGs to let someone choose one.
-    styles: Object.entries(VERSE_CARD_STYLES).map(([value, s]) => ({ value, label: s.label, swatch: typeof s.swatch === 'function' ? s.swatch(brandTones(req.brandColor)) : s.swatch })),
+    styles: Object.entries(VERSE_CARD_STYLES).filter(([, s]) => !s.seasonal || s.seasonal === nowSeason).map(([value, s]) => ({ value, label: s.label, swatch: typeof s.swatch === 'function' ? s.swatch(brandTones(req.brandColor)) : s.swatch })),
     defaultStyle: DEFAULT_VERSE_STYLE
   });
 });
@@ -8398,6 +8425,10 @@ app.put('/api/admin/settings', rolesLib.requireNational, async (req, res) => {
     next.brandColor = color ? brand.normalise(color) : '';
   }
   if (hasOwn(req.body, 'showNationalCoordinator')) next.showNationalCoordinator = req.body.showNationalCoordinator === true;
+  if (hasOwn(req.body, 'season')) {
+    if (!season.CHOICES.includes(req.body.season)) return res.status(400).json({ error: 'Choose automatic, on or off for the Christmas look.' });
+    next.season = req.body.season;
+  }
   await repo.setSettings(next);
   res.json({ success: true });
 });
