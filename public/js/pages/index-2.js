@@ -95,7 +95,7 @@
     const authRes = await fetchJSON('/api/auth/me');
     member = authRes.member;
     const hour = new Date().getHours();
-    const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+    const greeting = seasonalGreeting(settings, new Date()) || (hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening');
     const firstName = member ? member.name.split(' ')[0] : '';
 
     let streakHtml = '';
@@ -283,6 +283,7 @@
       .sort((a, b) => new Date(a.date) - new Date(b.date))
       .slice(0, 3);
     const eventWrap = document.getElementById('eventPreview');
+    renderChristmasStrip(settings, events, now);
     eventWrap.innerHTML = upcoming.map(e => {
       const d = new Date(`${e.date}T00:00:00`);
       return `
@@ -418,3 +419,46 @@
     }
   } catch (e) { /* non-critical */ }
 })();
+
+// ---------- the Christmas season (lib/season.js) ----------
+// The greeting for the days that have one of their own; otherwise the usual one.
+function seasonalGreeting(settings, now) {
+  if (!settings || settings.season !== 'christmas') return '';
+  const m = now.getMonth() + 1;
+  const d = now.getDate();
+  if (m === 12 && d === 24) return 'Happy Christmas Eve';
+  if (m === 12 && d === 25) return 'Merry Christmas';
+  if (m === 12 && d === 26) return 'Happy Boxing Day';
+  if (m === 12 && d === 31) return 'Happy New Year\u2019s Eve';
+  if (m === 1 && d === 1) return 'Happy New Year';
+  return '';
+}
+
+// The season's own services, gathered from the events list: carols, Christmas
+// services, Nine Lessons, Watch Night and the crossover. With none, the card still
+// says Merry Christmas, with the verse the season is about.
+const CHRISTMAS_EVENT = /christmas|carol|nine lessons|watch ?night|cross ?over|new year/i;
+function renderChristmasStrip(settings, events, now) {
+  const el = document.getElementById('christmasStrip');
+  if (!el) return;
+  if (!settings || settings.season !== 'christmas') { el.hidden = true; return; }
+  const season = (events || [])
+    .filter(e => CHRISTMAS_EVENT.test(`${e.title || ''} ${e.description || ''}`))
+    .filter(e => new Date(`${e.date}T${e.time || '23:59'}:00`) >= now)
+    .sort((a, b) => new Date(`${a.date}T${a.time || '00:00'}:00`) - new Date(`${b.date}T${b.time || '00:00'}:00`))
+    .slice(0, 4);
+  const when = (e) => {
+    const d = new Date(`${e.date}T00:00:00`);
+    return `${d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}${e.time ? `, ${e.time}` : ''}`;
+  };
+  el.innerHTML = `
+    <div class="christmas-strip-text">
+      <h2>Christmas at ${escapeHtml(settings.chapterName || settings.fellowshipName || 'ACONSU')}</h2>
+      <p class="christmas-verse">\u201cFor unto you is born this day in the city of David a Saviour, which is Christ the Lord.\u201d <span>Luke 2:11</span></p>
+    </div>
+    ${season.length ? `<ul class="christmas-events">${season.map(e => `
+      <li><a href="/events.html?event=${encodeURIComponent(e.id)}"><strong>${escapeHtml(e.title)}</strong><span>${escapeHtml(when(e))}${e.location ? ` \u00b7 ${escapeHtml(e.location)}` : ''}</span></a></li>`).join('')}
+    </ul>` : ''}`;
+  el.hidden = false;
+}
+
