@@ -63,13 +63,13 @@ The code-side fixes from the audit are already done and merged: the database dri
 
 ---
 
-## 5. Automatic dependency updates with Dependabot (security)
+## 5. Automatic dependency updates with Dependabot (security): done
 
 **What:** GitHub can open a pull request whenever a package the app uses gets a security fix, so a fix isn't left waiting for someone to notice. CI runs on each one before it's merged.
 
 **How:** add a file `.github/dependabot.yml` (I can do this when asked) that checks npm packages weekly and GitHub Actions monthly. Then merge its pull requests when their checks are green.
 
-**My recommendation:** yes. It was part of the change that was blocked, so it needs your go-ahead.
+**Done (15 December):** `.github/dependabot.yml` is added. GitHub will open its first pull requests on the next Monday. Merge each one when its checks are green; a major version (for example Mongoose 9) still needs the testing described in item 1.
 
 ---
 
