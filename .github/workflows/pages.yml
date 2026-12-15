@@ -145,7 +145,7 @@ jobs:
 
       # The site is plain files: no build, nothing to go wrong between the
       # folder and the web.
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
 
