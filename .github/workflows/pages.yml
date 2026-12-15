@@ -87,7 +87,7 @@ jobs:
       # Early, for the published site's own address: the copy below falls back
       # to what the live site shows when the app cannot be reached.
       - id: pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
 
       # Bring in this chapter's alumni, this week's celebrated alumnus and this
       # month's theme from the app, as plain files. The page never asks the app
