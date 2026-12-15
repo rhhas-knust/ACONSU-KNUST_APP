@@ -9,7 +9,8 @@
   // Back where they came from once it is done; only a path on this site.
   const back = (() => {
     const b = new URLSearchParams(location.search).get('back') || '/admin.html';
-    return /^\/[A-Za-z0-9/_-]*(\.html)?$/.test(b) ? b : '/admin.html';
+    // One leading slash only: '//16909060' is another server's address to a browser.
+    return /^\/(?![/\\])[A-Za-z0-9/_-]*(\.html)?$/.test(b) && !b.includes('//') ? b : '/admin.html';
   })();
   document.getElementById('ssSignOut').addEventListener('click', async () => {
     await fetchJSON('/api/portal/logout', { method: 'POST' }).catch(() => {});

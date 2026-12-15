@@ -2465,10 +2465,36 @@ app.get('/api/bible/books', async (req, res) => {
   res.json({ books: BIBLE_BOOKS, translations, externalVersions: BIBLE_EXTERNAL_VERSIONS });
 });
 
-app.get('/api/bible/passage', async (req, res) => {
-  const { book, chapter, translation } = req.query;
-  if (!book || !chapter) return res.status(400).json({ error: 'Book and chapter are required' });
-  const trans = translation || 'kjv';
+// Only a real book and chapter, and a version name that looks like one, are
+// ever sent on to bible-api.com: anything else would let a stranger use this
+// server to hammer that service, and have it block us for everyone.
+const BIBLE_BOOK_CHAPTERS = new Map(BIBLE_BOOKS.map((b) => [b.name.toLowerCase(), b.chapters]));
+function bibleRequest(query) {
+  const book = String((query && query.book) || '').trim();
+  const chapter = Number(query && query.chapter);
+  const trans = String((query && query.translation) || 'kjv').trim().toLowerCase();
+  const max = BIBLE_BOOK_CHAPTERS.get(book.toLowerCase());
+  if (!max) return { error: 'That book is not in the Bible\'s list.' };
+  if (!Number.isInteger(chapter) || chapter < 1 || chapter > max) return { error: `${book} has chapters 1 to ${max}.` };
+  if (!/^[a-z0-9_-]{2,24}$/.test(trans)) return { error: 'That version is not one the reader knows.' };
+  return { book, chapter: String(chapter), trans, cacheKey: `${book}|${chapter}|${trans}`.toLowerCase() };
+}
+// Passages already fetched cost nothing and are not counted; each new one does.
+const bibleFetchLimiter = rateLimit({
+  windowMs: 60 * 1000, max: Number(process.env.BIBLE_FETCH_LIMIT_MAX) || 40, standardHeaders: true, legacyHeaders: false,
+  skip: (req) => {
+    const r = bibleRequest(req.query);
+    const cached = !r.error && bibleCache.get(r.cacheKey);
+    return !!(cached && cached.expiresAt > Date.now());
+  },
+  message: { error: 'Too many passages opened at once. Please wait a minute.' }
+});
+
+app.get('/api/bible/passage', bibleFetchLimiter, async (req, res) => {
+  if (!req.query.book || !req.query.chapter) return res.status(400).json({ error: 'Book and chapter are required' });
+  const asked = bibleRequest(req.query);
+  if (asked.error) return res.status(400).json({ error: asked.error });
+  const { book, chapter, trans } = asked;
 
   // A version we are not licensed to reproduce is answered with where to read
   // it, not with an error the reader cannot act on.
@@ -2484,7 +2510,7 @@ app.get('/api/bible/passage', async (req, res) => {
       }
     });
   }
-  const cacheKey = `${book}|${chapter}|${trans}`.toLowerCase();
+  const cacheKey = asked.cacheKey;
 
   const cached = bibleCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) {

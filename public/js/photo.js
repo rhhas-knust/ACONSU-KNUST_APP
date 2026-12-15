@@ -6,8 +6,10 @@
   const $ = (id) => document.getElementById(id);
   const setFormMsg = (id, text, kind) => { const m = $(id); m.textContent = text; m.className = `form-msg ${kind || ''}`; };
   const params = new URLSearchParams(location.search);
-  // Only a path on this site, never somewhere else.
-  const next = /^\/[^/\\]/.test(params.get('next') || '') ? params.get('next') : '/index.html';
+  // A path on this site only. Plain characters, one leading slash: a browser drops tabs
+  // and line breaks from an address, so '/<tab>/evil.com' would otherwise become '//evil.com'.
+  const asked = params.get('next') || '';
+  const next = /^\/(?![/\\])[A-Za-z0-9/_.?=&%-]*$/.test(asked) && !asked.includes('//') ? asked : '/index.html';
   const me = await fetchJSON('/api/auth/me').catch(() => ({ member: null }));
   if (!me.member) { location.replace('/login.html'); return; }
   if (!me.member.needsPhoto && !params.has('change')) { location.replace(next); return; }
