@@ -28,10 +28,10 @@
     "helmet": "^7.1.0",
     "mongoose": "^9.13.6",
     "multer": "^2.4.0",
-    "nodemailer": "^10.0.15",
-    "pdfkit": "^0.19.1",
+    "nodemailer": "^10.6.6",
+    "pdfkit": "^0.21.0",
     "qrcode": "^1.5.4",
-    "sharp": "^0.35.3",
+    "sharp": "^0.35.6",
     "web-push": "^3.6.7"
   },
   "engines": {
@@ -44,6 +44,6 @@
     "@capacitor/ios": "^8.5.0",
     "@eslint/js": "^10.0.1",
     "eslint": "^10.12.0",
-    "globals": "^17.13.0"
+    "globals": "^17.15.0"
   }
 }
