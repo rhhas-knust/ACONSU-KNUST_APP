@@ -39,7 +39,8 @@ const phone = require('../lib/phone');
     // In a process of its own: this one has the in-memory stand-in for models.
     const script = `
       const m = require(${JSON.stringify(path.join(__dirname, '..', 'lib', 'models.js'))});
-      const run = (name, ctx) => new Promise((res, rej) => m.Member.schema.s.hooks.execPre(name, ctx, [], (e) => (e ? rej(e) : res())));
+      // Mongoose 9's hook runner (kareem 3) returns a promise; it took a callback before.
+      const run = (name, ctx) => m.Member.schema.s.hooks.execPre(name, ctx, []);
       (async () => {
         const q = m.Member.findOneAndUpdate({ id: 'x' }, { $set: { phone: '+233 24 412 3456' } });
         await run('findOneAndUpdate', q);

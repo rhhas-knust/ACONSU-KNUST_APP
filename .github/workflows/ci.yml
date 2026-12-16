@@ -27,6 +27,33 @@ jobs:
       - name: Run the smoke suite
         run: npm test
 
+  # The app against a real MongoDB (test/real-db.js): sign-up with a photo,
+  # sessions, the member hooks, the membership-number counter under load,
+  # repeating events, a chat file, the books, export and deletion. The smoke
+  # suite's stand-in database cannot show that Mongoose and the driver still
+  # behave as the app expects, so this is what proves an upgrade of either.
+  realdb:
+    name: Real database
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      mongo:
+        image: mongo:7
+        ports:
+          - 27017:27017
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Run against MongoDB
+        env:
+          MONGODB_TEST_URI: mongodb://127.0.0.1:27017
+        run: node test/real-db.js
+
   # The code checker (eslint.config.js): a name used but never defined, a
   # function defined twice, code that can never run. Not style.
   lint:

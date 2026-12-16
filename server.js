@@ -7590,7 +7590,7 @@ app.put('/api/national/features', rolesLib.requireNational, async (req, res) => 
       if (typeof requested[key] === 'boolean') modules[key] = requested[key];
     });
     const doc = await models.FeatureFlags.findOneAndUpdate(
-      { singleton: 'main' }, { $set: { modules } }, { new: true, upsert: true }
+      { singleton: 'main' }, { $set: { modules } }, { returnDocument: 'after', upsert: true }
     ).lean();
     res.json({ success: true, modules: { ...FEATURE_DEFAULTS, ...(doc.modules || {}) } });
   } catch (e) { res.status(500).json({ error: 'Could not update feature configuration' }); }
@@ -9091,7 +9091,7 @@ async function checkBirthdaysAndNotify() {
     const now = new Date();
     const todayKey = now.toISOString().slice(0, 10); // 'YYYY-MM-DD'
     const state = await models.SystemState.findOneAndUpdate(
-      { singleton: 'main' }, {}, { upsert: true, new: true, setDefaultsOnInsert: true }
+      { singleton: 'main' }, {}, { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
     );
     if (state.lastBirthdayNotifDate === todayKey) return; // already sent today
 
@@ -9139,7 +9139,7 @@ async function sendDueAnnouncements() {
       const claimed = await models.ScheduledNotification.findOneAndUpdate(
         { id: item.id, status: 'scheduled' },
         { $set: { status: 'sent', sentAt: new Date() } },
-        { new: true }
+        { returnDocument: 'after' }
       );
       if (!claimed) continue; // another worker got there first
 

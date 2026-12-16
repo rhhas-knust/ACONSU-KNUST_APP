@@ -571,7 +571,7 @@ function registerOfficeRoutes(app, deps) {
     const comment = { id: `cm_${Date.now()}_${Math.floor(Math.random() * 1000)}`, by: staff.id, byName: actorName(req), position: position.key, text, at: new Date() };
     const item = await models.ExecutiveMinute.findOneAndUpdate(
       { id: req.params.id, chapterId: staff.chapterId, status: { $in: MINUTES_VISIBLE_DRAFTS } },
-      { $push: { comments: comment } }, { new: true }
+      { $push: { comments: comment } }, { returnDocument: 'after' }
     ).lean();
     if (!item) return res.status(409).json({ error: 'Comments can be added only while the minutes are being worked on.' });
     delete item._id; delete item.__v;
@@ -588,7 +588,7 @@ function registerOfficeRoutes(app, deps) {
     }
     const afterSign = await models.ExecutiveMinute.findOneAndUpdate(
       { id: existing.id, chapterId: staff.chapterId, status: 'in_review' },
-      { $addToSet: { approvedPositions: position.key, approvedBy: staff.id } }, { new: true }
+      { $addToSet: { approvedPositions: position.key, approvedBy: staff.id } }, { returnDocument: 'after' }
     ).lean();
     if (!afterSign) return res.status(409).json({ error: 'These minutes are no longer waiting for approval.' });
     const required = office.seatsRequired(await seatHolders(staff.chapterId));
@@ -597,7 +597,7 @@ function registerOfficeRoutes(app, deps) {
       const now = new Date();
       const shared = await models.ExecutiveMinute.findOneAndUpdate(
         { id: existing.id, chapterId: staff.chapterId, status: 'in_review' },
-        { $set: { status: 'approved', sharedAt: now, adoptedAt: now, adoptedBy: actorName(req) } }, { new: true }
+        { $set: { status: 'approved', sharedAt: now, adoptedAt: now, adoptedBy: actorName(req) } }, { returnDocument: 'after' }
       ).lean();
       result = shared || (await models.ExecutiveMinute.findOne({ id: existing.id }).lean());
     }
