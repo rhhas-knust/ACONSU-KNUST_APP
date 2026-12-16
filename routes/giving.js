@@ -212,7 +212,7 @@ function registerPaymentWebhook(app, deps) {
       const today = new Date().toISOString().slice(0, 10);
       const claimed = await models.GivingIntent.findOneAndUpdate({ id: intent.id, status: 'pending', needsReview: false }, { $set: {
         status: 'confirmed', amountReceived: intent.amount, receivedOn: today, confirmedAt: new Date(), reviewedBy: adapter.name
-      } }, { new: true });
+      } }, { returnDocument: 'after' });
       if (!claimed) return res.json({ received: true, already: true });
       // Money in waits as pending for a person to approve (the dual-control
       // rule): an online payment is no different.

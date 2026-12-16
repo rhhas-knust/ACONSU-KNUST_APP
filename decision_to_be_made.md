@@ -26,6 +26,8 @@ The code-side fixes from the audit are already done and merged: the database dri
 
 **My recommendation:** A, within the next few weeks. B is reasonable in the meantime if you want green checks.
 
+**Progress (16 December): A is done on a branch, waiting for your staging check.** Mongoose is now 9.13.6, with the MongoDB driver it ships (7.9.1), and the old pin on the driver is gone. The Dependency audit passes at the level CI checks. The `new: true` option Mongoose 9 deprecates is replaced everywhere by `returnDocument: 'after'`. A new test, `test/real-db.js`, runs the real app against a real MongoDB 7 (sign-up with a photo, sessions, the member hooks, membership numbers under load, repeating events, a chat file, the books, export and deletion) and passes on both Mongoose 8 and 9; CI now runs it on every pull request as "Real database". What is left is step 2 above against your own data: a copy of the Atlas database, the app pointed at it, and the checks listed there, before merging.
+
 ---
 
 ## 2. Turn on the second sign-in step for leaders (security)

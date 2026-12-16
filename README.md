@@ -1102,3 +1102,8 @@ Your office, Where You Stand, Your Department and Fingerprint or face sign-in we
 
 - A repeating event's volunteers are asked for one time of it (`occurrenceDate` on the assignment, its series date): next week starts with nobody, a volunteer is not asked again for a week that has gone or was called off, and serving the same event in another week is not a clash. A one-off event's volunteers are as they were. The Publicity volunteers window names the date.
 - The giving setup note (admin), the two-step sign-in note (Account) and the Sunday register note (Shepherding) are behind Tips or cut to one line.
+
+## 63. Mongoose 9, and a test against a real database
+
+- Mongoose 9.13.6 and its MongoDB driver 7.9.1 replace Mongoose 8 with a pinned driver; the driver advisories that kept the Dependency audit red are gone. `findOneAndUpdate(..., { new: true })`, which Mongoose 9 deprecates, is `{ returnDocument: 'after' }` everywhere.
+- `test/real-db.js` runs the real app against a real MongoDB (set `MONGODB_TEST_URI`, for example `mongodb://127.0.0.1:27017`; it makes and drops a database of its own, and skips when the variable is not set). CI runs it on every pull request with a MongoDB 7 service ("Real database"). Run it before any Mongoose or driver upgrade.
