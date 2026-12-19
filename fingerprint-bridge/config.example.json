@@ -1,0 +1,8 @@
+{
+  "server": "https://aconsu-knust-app.onrender.com",
+  "stationKey": "PASTE THE KEY FROM SHEPHERDING, FINGERPRINT CHECK-IN",
+  "port": 7070,
+  "serviceType": "sunday",
+  "syncMinutes": 5,
+  "reader": { "type": "simulator" }
+}

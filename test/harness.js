@@ -10,13 +10,15 @@ function matches(doc, query) {
   return Object.entries(query || {}).every(([key, cond]) => {
     if (key === '$or') return (cond || []).some((sub) => matches(doc, sub));
     if (key === '$and') return (cond || []).every((sub) => matches(doc, sub));
-    const value = doc[key];
+    // A dotted key ('fingerprint.enrolledAt') reads into the sub-document, as Mongo does.
+    const value = key.includes('.') ? key.split('.').reduce((o, k) => (o == null ? undefined : o[k]), doc) : doc[key];
     if (Array.isArray(cond)) return cond.includes(value); // bare-array shorthand, used nowhere yet but cheap to support
     if (cond === null) return value == null; // Mongo: { field: null } also finds a doc without the field
     if (cond && typeof cond === 'object' && !(cond instanceof Date)) {
       if ('$lte' in cond) return new Date(value) <= new Date(cond.$lte);
       if ('$gte' in cond) return new Date(value) >= new Date(cond.$gte);
-      if ('$ne' in cond) return value !== cond.$ne;
+      // Mongo: { field: { $ne: null } } also leaves out a doc without the field.
+      if ('$ne' in cond) return cond.$ne === null ? value != null : value !== cond.$ne;
       if ('$in' in cond) return (cond.$in || []).includes(value);
       if ('$nin' in cond) return !(cond.$nin || []).includes(value);
       if ('$exists' in cond) return cond.$exists ? value !== undefined : value === undefined;
@@ -308,6 +310,7 @@ const fakeModels = {
   IdempotencyKey: makeModel({ state: 'working', status: 0, body: null }, { unique: ['id'] }),
   PhoneCode: makeModel({ codeHash: '', expiresAt: null, attempts: 0, sends: [], purgeAt: null }),
   DoorCode: makeModel({ serviceType: 'sunday', active: true, uses: 0, createdBy: '', closedAt: null, closedBy: '' }, { unique: ['token'] }),
+  FingerprintStation: makeModel({ name: 'Door', active: true, createdBy: '', lastSeenAt: null, closedAt: null, closedBy: '' }, { unique: ['keyHash'] }),
   ShepherdingRecord: makeModel({ chapterId: '', memberId: '', name: '', phone: '', email: '', level: '', programme: '', department: '', birthdayMonth: null, birthdayDay: null, origin: 'manual', linkedAt: null, linkedHow: '', linkedBy: '', mergedFromList: false, address: '', emergencyContact: '', attendanceStatus: 'new', lastContactDate: '', pastoralNotes: '', imageFileId: '' }),
   FinanceEntry: makeModel({ chapterId: '', method: 'cash', reference: '', payee: '', budgetId: '', budgetLineId: '', approvalStatus: 'recorded', approvedBy: '', receiptFileId: '', description: '', recordedBy: '', serviceDate: '', serviceType: '', origin: '' }),
   Budget: makeModel({ chapterId: '', status: 'draft', notes: '', lines: [], createdBy: '' }),

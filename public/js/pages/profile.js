@@ -138,6 +138,8 @@ async function renderMemberStanding() {
           ${!d.membershipNumber && !d.shepherdName ? `<dt>Stage</dt><dd>${escapeHtml(d.stage.label)}</dd>` : ''}
         </dl>
         ${d.membershipNumber ? '<a class="btn btn-outline btn-sm" href="/card.html">Membership card</a>' : ''}
+        ${d.fingerprintEnrolled ? `<p class="tiny muted" style="margin:12px 0 6px;">You check in with your fingerprint at the door. It is kept only on the church computer.</p>
+          <button type="button" class="btn btn-outline btn-sm" id="fpRemove">Remove my fingerprint</button>` : ''}
       </div>
     </details>
     ${named.length || notices.length ? `
@@ -154,6 +156,15 @@ async function renderMemberStanding() {
     </details>` : `
     <a class="prow" href="/departments.html"><span class="prow-label">Department</span><span class="prow-value">${escapeHtml(depValue)}</span>${PROW_CHEVRON}</a>`}
   `;
+  const fp = document.getElementById('fpRemove');
+  if (fp) fp.addEventListener('click', async () => {
+    if (!window.confirm('Remove your fingerprint? The church computer deletes it within a few minutes, and you check in by name instead.')) return;
+    try {
+      await fetchJSON('/api/member/fingerprint/remove', { method: 'POST' });
+      showToast('Removed. You can check in by name.', 'success');
+      renderMemberStanding();
+    } catch (err) { showToast(err.message || 'Could not remove it.', 'error'); }
+  });
 }
 
 // What this member has signed up for. Registering worked; seeing what you had
