@@ -447,3 +447,21 @@ The site works on any domain. To move it:
 2. GitHub repository, Settings, Pages, Custom domain: enter it, and add the DNS records GitHub shows at the registrar (a CNAME to `rhhas-knust.github.io` for a `www` or sub-domain). Tick "Enforce HTTPS" once it is allowed.
 3. In Render, set `SITE_ORIGINS` for the app to the new address as well as the old one, separated by a comma (for example `https://aconsuknust.me,https://rhhas-knust.github.io`). Without this the browser blocks the alumni form from sending.
 4. The site's own files need no change: every link in it is relative.
+
+## Moving to Vercel (ready, not switched yet)
+
+The website can be published on Vercel instead of GitHub Pages, so the repository can be made private (`decision_to_be_made.md`, item 8). Everything Vercel needs is in the repository:
+
+- `vercel.json`: install with `npm ci`, build with `node site/tools/build.js`, publish the `site` folder, and a few safety headers.
+- `site/tools/build.js`: the same steps as the Pages publish (refuse a site whose scripts do not parse, fetch the alumni wall and monthly theme from the app, shrink pictures, write in the app's address).
+- `.github/workflows/vercel-refresh.yml`: every three hours, asks Vercel to rebuild, so a newly approved alumnus or a new month's theme appears. It does nothing until the `VERCEL_DEPLOY_HOOK` secret is set.
+
+Steps, in this order, so the site is never down:
+
+1. On vercel.com, sign up with GitHub (the Hobby plan is free), then **Add New, Project**, and import this repository **while it is still public**. Vercel reads `vercel.json`; leave the framework as "Other" and the root directory as the repository's root.
+2. In the project's **Settings, Environment Variables**, add `APP_URL` = the app's address (today `https://aconsu-knust-app.onrender.com`). Deploy.
+3. Open the Vercel address (`https://<project>.vercel.app`) and check the home page, the alumni wall and this month's theme.
+4. In Render, add the Vercel address to the app's `SITE_ORIGINS`, after a comma: for example `https://rhhas-knust.github.io,https://<project>.vercel.app`. Without this the browser blocks the alumni form on the new address.
+5. In Vercel, **Settings, Git, Deploy Hooks**: create one for branch `main`, copy its address, and in GitHub add it as the repository secret `VERCEL_DEPLOY_HOOK` (Settings, Secrets and variables, Actions). Run **Website refresh (Vercel)** once from the Actions tab to check it.
+6. Switch off GitHub Pages (Settings, Pages) and delete `.github/workflows/pages.yml`, or ask for it to be removed.
+7. Make the repository private (Settings, General, Danger Zone). Then push a small change and check that Render and Vercel both redeploy.
