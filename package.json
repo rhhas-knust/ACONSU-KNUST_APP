@@ -16,7 +16,7 @@
     "lint": "eslint ."
   },
   "dependencies": {
-    "@simplewebauthn/server": "13.3.3",
+    "@simplewebauthn/server": "14.2.0",
     "bcryptjs": "^2.4.3",
     "compression": "^1.8.2",
     "connect-mongo": "^6.0.0",
