@@ -119,6 +119,62 @@ async function renderShepOverview(el) {
 // ---------- attendance ----------
 const registerState = { date: lastSundayISO(), serviceType: 'sunday', marks: {}, loaded: false };
 
+// ---------- fingerprint check-in ----------
+// The church computer at the door runs the fingerprint bridge
+// (fingerprint-bridge/), which signs in with a key made here. The fingerprints
+// stay on that computer; the app is only told who was recognised.
+async function renderFingerprint(el, made) {
+  const data = await fetchJSON('/api/shepherd/fingerprint/stations');
+  const when = (d) => (d ? new Date(d).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'never');
+  el.innerHTML = `
+    <div class="panel-head">
+      <div>
+        <h2>Fingerprint Check-In</h2>
+        <p class="sub">People check in at the door with a finger. The fingerprints are kept only on the church computer, with each person's agreement.</p>
+      </div>
+    </div>
+    <div class="stat-grid">${statCard('Enrolled', data.enrolled)}${statCard('Stations', data.stations.filter(s => s.active).length)}</div>
+    ${made ? `
+    <div class="portal-card" style="max-width:620px;">
+      <h3 style="margin-top:0;">Station key for ${escapeHtml(made.station.name)}</h3>
+      <p>Put this key in the fingerprint bridge's settings on the church computer. It is shown only now.</p>
+      <p><code id="fpKey" style="word-break:break-all;">${escapeHtml(made.key)}</code></p>
+      <button type="button" class="btn btn-outline" id="fpCopy">Copy the key</button>
+    </div>` : ''}
+    <form class="portal-card" id="fpNew" style="max-width:620px; margin-top:18px;">
+      <div class="field"><label for="fpName">New station</label>
+        <input type="text" id="fpName" maxlength="40" placeholder="Main door"></div>
+      <button type="submit" class="btn btn-primary">Make a station key</button>
+      <div class="form-msg" id="fpMsg" role="status"></div>
+    </form>
+    <div class="table-wrap" style="margin-top:18px;">
+      <table class="portal-table">
+        <thead><tr><th>Station</th><th>Last seen</th><th>Status</th><th></th></tr></thead>
+        <tbody>${data.stations.map(s => `
+          <tr>
+            <td>${escapeHtml(s.name)}<br><small class="muted">Made by ${escapeHtml(s.createdBy || 'Shepherding')}</small></td>
+            <td>${escapeHtml(when(s.lastSeenAt))}</td>
+            <td>${s.active ? pill('on', 'green') : pill('closed', 'grey')}</td>
+            <td class="row-actions">${s.active ? `<button data-close-station="${escapeHtml(s.id)}" class="danger">Close</button>` : ''}</td>
+          </tr>`).join('') || emptyRow(4, 'No station yet.')}</tbody>
+      </table>
+    </div>`;
+  const copy = document.getElementById('fpCopy');
+  if (copy) copy.addEventListener('click', () => { navigator.clipboard.writeText(made.key).then(() => showToast('Copied.', 'success')).catch(() => {}); });
+  document.getElementById('fpNew').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const out = await fetchJSON('/api/shepherd/fingerprint/stations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: document.getElementById('fpName').value }) });
+      renderFingerprint(el, out);
+    } catch (err) { setFormMsg('fpMsg', err.message || 'Could not make it.', 'error'); }
+  });
+  el.querySelectorAll('[data-close-station]').forEach(b => b.addEventListener('click', async () => {
+    if (!window.confirm('Close this station? Its key stops working at once.')) return;
+    await fetchJSON(`/api/shepherd/fingerprint/stations/${encodeURIComponent(b.dataset.closeStation)}/close`, { method: 'POST' });
+    renderFingerprint(el);
+  }));
+}
+
 async function renderAttendance(el) {
   const [people, services, existing] = await Promise.all([
     fetchJSON('/api/shepherd/members'),
@@ -1406,6 +1462,7 @@ initPortal({
     { key: 'visitors', label: 'Membership Workflow', render: renderVisitors },
     { key: 'team', label: 'Check-up Team', render: renderShepTeam },
     { key: 'attendance', label: 'Attendance Register', render: renderAttendance },
+    { key: 'fingerprint', label: 'Fingerprint Check-In', render: renderFingerprint },
     { key: 'members', label: 'Members', render: renderShepMembers },
     { key: 'care', label: 'Pastoral Care', render: renderCare },
     { key: 'messages', label: 'Messages', render: renderMessages },

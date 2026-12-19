@@ -53,6 +53,7 @@ const season = require('./lib/season');
 const { registerThemeCss, registerBrandApi, brandFor } = require('./routes/brand');
 const { registerHealthRoutes } = require('./routes/health-panel');
 const { registerDoorCheckinRoutes } = require('./routes/door-checkin');
+const { registerFingerprintRoutes } = require('./routes/fingerprint');
 const memberAccount = require('./lib/memberAccount');
 const phoneLib = require('./lib/phone');
 const themeIndex = require('./lib/themeIndex');
@@ -1414,7 +1415,7 @@ async function scheduleOnboardingTasks(member) {
 
 // The wording of the Terms of use and the Privacy policy a person agreed to when
 // they registered. Change it when either page changes in a way that matters.
-const POLICY_VERSION = '2026-10-30';
+const POLICY_VERSION = '2026-12-19';
 
 // Ghanaian academic years run roughly August-to-July, so "which year is this"
 // is computed rather than asked for - used only to label an academic-history
@@ -1644,6 +1645,9 @@ app.get('/api/member/standing', requireMember, async (req, res) => {
     res.json({
       departmentNotices,
       leads,
+      // Fingerprint check-in (routes/fingerprint.js): whether they are enrolled,
+      // so the profile can offer to remove it.
+      fingerprintEnrolled: !!(member.fingerprint && member.fingerprint.enrolledAt),
       stage: { key: current.stage, label: current.label, blurb: current.blurb },
       next: next ? { key: next.stage, label: next.label } : null,
       journey: MEMBERSHIP_JOURNEY.map(s => ({ key: s.stage, label: s.label })),
@@ -4804,6 +4808,7 @@ function requireAttendanceTaker(req, res, next) {
 }
 registerShepherdListRoutes(app, { repo, models, rolesLib, requireShepherd, requireAttendanceTaker, actorName });
 registerDoorCheckinRoutes(app, { repo, models, rolesLib, requireShepherd, requireAttendanceTaker, actorName });
+registerFingerprintRoutes(app, { repo, models, rolesLib, requireShepherd, requireMember, actorName });
 registerPhoneSigninRoutes(app, { models, rolesLib, freshSession, revokeMemberSessions, requireMember });
 registerGivingRoutes(app, { repo, requireChapterAdmin, givingGoesToWelfare });
 registerGivingCardRoutes(app, { rolesLib, requireMember, requireViewRole, requireWelfareOfficer });

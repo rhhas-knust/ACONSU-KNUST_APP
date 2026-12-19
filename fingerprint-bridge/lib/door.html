@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fingerprint check-in</title>
+<style>
+  :root { --ink: #0e1425; --soft: #3a4566; --line: #d5dbea; --bg: #f4f6fb; --card: #fff; --brand: #0b1a43; --good: #11683a; --bad: #a12b20; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 17px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
+  header { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 12px 20px; background: var(--brand); color: #fff; }
+  header strong { font-size: 1.1rem; }
+  .net { font-size: .9rem; }
+  main { max-width: 900px; margin: 0 auto; padding: 20px; display: grid; gap: 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 20px; }
+  #status { text-align: center; padding: 48px 20px; }
+  #status .big { font-size: 2.4rem; font-weight: 700; margin: 0 0 8px; }
+  #status.ok .big { color: var(--good); }
+  #status.no .big { color: var(--bad); }
+  label { font-weight: 600; display: block; margin: 0 0 6px; }
+  input[type=text], select { width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+  button { min-height: 44px; padding: 8px 16px; border-radius: 6px; border: 1px solid var(--brand); background: var(--brand); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+  button.plain { background: #fff; color: var(--brand); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+  .row > * { flex: 1 1 200px; }
+  ul { list-style: none; margin: 10px 0 0; padding: 0; }
+  li { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+  .muted { color: var(--soft); font-size: .9rem; }
+  .consent { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0; font-weight: 400; }
+  .consent input { width: 22px; height: 22px; flex: none; margin-top: 2px; }
+  .msg { min-height: 1.5em; margin: 8px 0 0; }
+  .msg.err { color: var(--bad); }
+  #log li { font-size: .9rem; }
+  :focus-visible { outline: 3px solid #f2a93a; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<header>
+  <strong id="title">Fingerprint check-in</strong>
+  <span class="net" id="net" role="status"></span>
+</header>
+<main>
+  <section class="card" id="status" aria-live="assertive">
+    <p class="big" id="big">Place your finger on the reader</p>
+    <p class="muted" id="small">Not enrolled? Check in by name as usual.</p>
+  </section>
+
+  <section class="card">
+    <div class="row">
+      <div><label for="service">Service</label><select id="service"></select></div>
+      <div class="muted" id="reader"></div>
+    </div>
+    <div id="simBox" hidden style="margin-top:14px;">
+      <label for="sim">Simulate a finger (no reader yet)</label>
+      <div class="row"><input type="text" id="sim" placeholder="Type a word, e.g. ama-thumb"><button type="button" id="simGo" class="plain">Place it</button></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 style="margin-top:0;">Enrol someone</h2>
+    <label for="q">Find the member</label>
+    <input type="text" id="q" placeholder="Name or membership number" autocomplete="off">
+    <ul id="people"></ul>
+    <div id="enrolBox" hidden>
+      <p><strong id="who"></strong></p>
+      <div id="userBox" hidden><label for="userNo">Their user number on the terminal</label><input type="text" id="userNo" inputmode="numeric"></div>
+      <label class="consent"><input type="checkbox" id="agree"> <span>They have agreed to check in with their fingerprint. It is kept only on this computer, and they can remove it on their profile at any time.</span></label>
+      <div class="row"><button type="button" id="enrolGo">Enrol</button><button type="button" id="enrolCancel" class="plain">Cancel</button></div>
+    </div>
+    <p class="msg" id="enrolMsg" role="status"></p>
+  </section>
+
+  <section class="card" id="deviceRemove" hidden>
+    <h2 style="margin-top:0;">Remove on the terminal</h2>
+    <p class="muted">These people removed their fingerprint. Delete these user numbers on the terminal itself, then tick them off.</p>
+    <ul id="removeList"></ul>
+  </section>
+
+  <section class="card">
+    <h2 style="margin-top:0;">Recent</h2>
+    <ul id="log"></ul>
+  </section>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const post = (p, b) => fetch(p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b || {}) }).then(async r => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'Failed'); return d; });
+  let state = {}; let chosen = null; let resetTimer = null;
+
+  function show(kind, big, small) {
+    const el = $('status'); el.className = `card ${kind || ''}`;
+    $('big').textContent = big; $('small').textContent = small || '';
+    clearTimeout(resetTimer);
+    if (kind) resetTimer = setTimeout(() => show('', 'Place your finger on the reader', 'Not enrolled? Check in by name as usual.'), 4000);
+  }
+  function logLine(ev) {
+    const li = document.createElement('li');
+    li.innerHTML = `<span>${esc(ev.message || ev.type)}</span><span class="muted">${esc(new Date(ev.at).toLocaleTimeString())}</span>`;
+    $('log').prepend(li);
+    while ($('log').children.length > 20) $('log').lastChild.remove();
+  }
+  function onEvent(ev) {
+    logLine(ev);
+    if (ev.type === 'checked-in') show('ok', `Welcome, ${ev.name}`, ev.queued ? 'Saved. It will be sent when the internet is back.' : ev.already ? 'You were already checked in.' : `${ev.present} checked in so far.`);
+    else if (ev.type === 'unknown') show('no', 'Not recognised', ev.message);
+    else if (ev.type === 'refused') show('no', 'Not checked in', ev.message);
+    else if (ev.type === 'enrol-step') show('', ev.message, 'Lift the finger and place it again for each read.');
+    else if (ev.type === 'enrolled' || ev.type === 'removed') refresh();
+  }
+
+  async function refresh() {
+    state = await fetch('/api/state').then(r => r.json());
+    $('title').textContent = state.station ? `${state.chapter}: ${state.station}` : 'Fingerprint check-in';
+    $('net').textContent = state.error ? state.error : `${state.online ? 'Online' : 'Offline, check-ins are saved'}${state.queued ? ` (${state.queued} waiting)` : ''} · ${state.enrolledHere} enrolled`;
+    $('reader').textContent = `Reader: ${state.reader}`;
+    $('simBox').hidden = !state.simulated;
+    $('userBox').hidden = state.readerKind !== 'device';
+    const sel = $('service');
+    if (!sel.options.length) state.services.forEach(s => sel.add(new Option(s[0].toUpperCase() + s.slice(1), s)));
+    sel.value = state.serviceType;
+    $('deviceRemove').hidden = !state.removeOnDevice.length;
+    $('removeList').innerHTML = state.removeOnDevice.map(r => `<li><span>User ${esc(r.deviceUserId)} (${esc(r.name)})</span><button type="button" class="plain" data-done="${esc(r.deviceUserId)}">Done</button></li>`).join('');
+    $('removeList').querySelectorAll('[data-done]').forEach(b => b.addEventListener('click', async () => { await post('/api/removed-on-device', { deviceUserId: b.dataset.done }); refresh(); }));
+  }
+
+  async function search() {
+    const q = $('q').value.trim();
+    if (!q) { $('people').innerHTML = ''; return; }
+    const { people } = await fetch(`/api/people?q=${encodeURIComponent(q)}`).then(r => r.json());
+    $('people').innerHTML = people.map(p => `<li><span>${esc(p.name)} <span class="muted">${esc(p.number)}</span></span>${p.here
+      ? `<button type="button" class="plain" data-remove="${esc(p.id)}" data-name="${esc(p.name)}">Remove</button>`
+      : `<button type="button" data-pick="${esc(p.id)}" data-name="${esc(p.name)}">Enrol</button>`}</li>`).join('') || '<li class="muted">No one by that name.</li>';
+    $('people').querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => {
+      chosen = b.dataset.pick; $('who').textContent = b.dataset.name; $('agree').checked = false; $('userNo').value = '';
+      $('enrolBox').hidden = false; $('enrolMsg').textContent = '';
+    }));
+    $('people').querySelectorAll('[data-remove]').forEach(b => b.addEventListener('click', async () => {
+      if (!confirm(`Remove ${b.dataset.name}'s fingerprint from this computer?`)) return;
+      try { await post('/api/remove', { memberId: b.dataset.remove }); search(); } catch (e) { $('enrolMsg').textContent = e.message; $('enrolMsg').className = 'msg err'; }
+    }));
+  }
+
+  $('q').addEventListener('input', () => { clearTimeout(window.qt); window.qt = setTimeout(search, 250); });
+  $('enrolCancel').addEventListener('click', () => { $('enrolBox').hidden = true; chosen = null; });
+  $('enrolGo').addEventListener('click', async () => {
+    const msg = $('enrolMsg');
+    if (!$('agree').checked) { msg.textContent = 'Tick the box once they have agreed.'; msg.className = 'msg err'; return; }
+    $('enrolGo').disabled = true; msg.className = 'msg'; msg.textContent = state.readerKind === 'device' ? 'Linking...' : 'Follow the screen above: place the finger three times.';
+    try {
+      const out = await post('/api/enrol', { memberId: chosen, consent: true, deviceUserId: $('userNo').value });
+      msg.textContent = `${out.name} is enrolled.`; $('enrolBox').hidden = true; search();
+    } catch (e) { msg.textContent = e.message; msg.className = 'msg err'; }
+    $('enrolGo').disabled = false;
+  });
+  $('service').addEventListener('change', () => post('/api/service', { serviceType: $('service').value }));
+  $('simGo').addEventListener('click', async () => { await post('/api/simulate', { word: $('sim').value }); });
+  $('sim').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('simGo').click(); });
+
+  refresh().then(() => (state.events || []).slice().reverse().forEach(logLine));
+  setInterval(refresh, 15000);
+  const es = new EventSource('/api/events');
+  es.onmessage = (m) => onEvent(JSON.parse(m.data));
+</script>
+</body>
+</html>

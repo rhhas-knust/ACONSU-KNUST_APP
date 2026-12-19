@@ -1,0 +1,9 @@
+{
+  "name": "aconsu-fingerprint-bridge",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Fingerprint check-in at the door for the ACONSU app: any reader, fingerprints kept on this computer only.",
+  "main": "bridge.js",
+  "scripts": { "start": "node bridge.js" },
+  "engines": { "node": ">=20" }
+}
