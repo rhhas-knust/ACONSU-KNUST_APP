@@ -112,6 +112,8 @@ The code-side fixes from the audit are already done and merged: the database dri
 
 **What has to move with it:** the website build fetches the alumni wall and monthly theme from the app (`site/tools/sync-feed.js`, which needs `APP_URL`) and shrinks images (`site/tools/shrink-images.js`). On Vercel that becomes a short `vercel.json` (build command and output folder `site`). The 3-hourly refresh becomes a tiny scheduled job that calls Vercel's deploy hook, which takes seconds of Actions time.
 
+**Progress (19 December): step 1 is ready.** `vercel.json`, `site/tools/build.js` and the scheduled refresh (`.github/workflows/vercel-refresh.yml`) are in the repository. The full steps, with every click, are in `site/README.md` under "Moving to Vercel". GitHub Pages keeps publishing until step 4 below.
+
 **Order, so the site is never down:**
 1. Ask me to add `vercel.json` and the deploy-hook workflow on a branch, and merge it.
 2. Create the Vercel project from this repository **while it is still public**, and set `APP_URL` to the app's address.

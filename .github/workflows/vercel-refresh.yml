@@ -1,0 +1,36 @@
+name: Website refresh (Vercel)
+
+# The alumni wall, the weekly spotlight and the monthly theme are written in the
+# app, so the website has to be rebuilt on a clock for them to appear: nobody
+# pushes a commit when National approves an alumnus. On Vercel the rebuild is
+# one call to the project's deploy hook, which takes seconds of Actions time
+# (the GitHub Pages publish took several minutes every run, which matters once
+# the repository is private and Actions minutes are limited).
+#
+# Set the repository secret VERCEL_DEPLOY_HOOK to the hook's address (Vercel,
+# the project, Settings, Git, Deploy Hooks, branch main). Until it is set, this
+# does nothing and says so. A push to main rebuilds the site by itself, through
+# Vercel's own Git connection; this is only for the clock.
+on:
+  schedule:
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  refresh:
+    name: Ask Vercel to rebuild the website
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Call the deploy hook
+        env:
+          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::notice::VERCEL_DEPLOY_HOOK is not set yet, so nothing was rebuilt. GitHub Pages still publishes the site."
+            exit 0
+          fi
+          curl -fsS -X POST "$HOOK" > /dev/null
+          echo "Rebuild requested."
